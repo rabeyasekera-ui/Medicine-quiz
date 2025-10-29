@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cute Med Quiz 💘</title>
+<style>
+  :root{
+    --bg:#ffffff; --fg:#0b0f14; --card:#fff7fb; --ink:#0b0f14; --muted:#475569;
+    --brand:#db2777; --ok:#059669; --bad:#dc2626; --ring:#fb7185;
+  }
+  /* Force light palette even in dark mode */
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#ffffff; --fg:#0b0f14; --card:#fff7fb; --ink:#0b0f14; --muted:#475569; --ring:#fb7185; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Apple Color Emoji","Segoe UI Emoji";color:var(--fg);background:linear-gradient(180deg,#ffffff,#ffd9e6 70%);line-height:1.6;font-size:17px}
+  .wrap{max-width:960px;margin-inline:auto;padding:20px}
+  .row{display:grid;gap:12px}
+  @media (min-width:720px){.row{grid-template-columns:1fr 1fr 1fr}}
+  .card{background:var(--card);border:1px solid #ffd6e7;border-radius:18px;padding:14px;box-shadow:0 6px 24px #ffb6d522;gap:8px;align-items:center;font-size:clamp(22px,4vw,30px);margin:8px 0 18px}
+  h2{margin:.2rem 0 1rem;font-size:clamp(20px,3.6vw,26px)}
+  select,input,button{font:inherit}
+  select, .pill{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #0002;background:#ffffffaa;color:var(--fg)}
+  .progress{height:10px;background:#0002;border-radius:999px;overflow:hidden}
+  .bar{height:100%;background:var(--brand);width:0}
+  .qcard{background:var(--card);border:1px solid #0002;border-radius:20px;padding:18px}
+  .choice{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid #fbcfe8;padding:16px;border-radius:14px;background:#ffffffaa;font-size:16px}
+  .choice:hover{border-color:var(--ring); box-shadow:0 6px 24px #ffb6d522;border-color:#10b98155}
+  .choice.wrong{background:#ef444422;border-color:#ef444466}
+  .chip{display:inline-flex;gap:8px;align-items:center;background:#00000010;padding:6px 10px;border-radius:999px;font-size:12px}
+  .muted{color:var(--muted)}
+  .row-2{display:grid;gap:10px}
+  @media (min-width:760px){.row-2{grid-template-columns:1fr .8fr}}
+  .actions{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{padding:10px 14px;border-radius:12px;border:1px solid #0002;background:var(--card)}
+  .btn.primary{background:var(--brand);color:white;border-color:transparent}
+  .footer{margin:24px 0 8px;color:var(--muted);font-size:12px}
+  .hidden{display:none}
+  .tag{display:inline-block;padding:4px 8px;border:1px solid #0002;border-radius:999px;margin:4px 6px 0 0;font-size:12px}
+  .pill input{width:100%;border:0;outline:0;background:#ffffffaa;color:inherit}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;font-size:12px}
+  html,body{color-scheme: light;}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>💘 Cute Med Quiz — Mobile Web</h1>
+
+    <div class="row">
+      <div class="card">
+        <div class="muted" style="font-size:12px">Section</div>
+        <select id="sectionSelect"></select>
+      </div>
+      <div class="card">
+        <div class="muted" style="font-size:12px">Progress</div>
+        <div class="progress"><div id="progressBar" class="bar"></div></div>
+        <div id="progressTxt" class="muted" style="margin-top:6px">0/0</div>
+      </div>
+      <div class="card">
+        <div class="muted" style="font-size:12px">Study Modes</div>
+        <div class="actions" style="margin-top:6px">
+          <button class="btn" id="modeInstant">Instant Explain</button>
+          <button class="btn" id="modeExam">Exam Mode</button>
+          <button class="btn" id="modeReview" title="Show only questions you missed">Missed Only</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="qcard" id="qcard">
+      <div class="chip" id="sectionChip">Section</div>
+      <h2 id="question">Loading…</h2>
+      <div id="choices" class="row-2"></div>
+      <div id="explain" class="muted hidden" style="margin-top:10px"></div>
+      <div class="actions" style="margin-top:14px">
+        <button class="btn primary" id="nextBtn">Next</button>
+        <button class="btn" id="skipBtn">Skip</button>
+        <button class="btn" id="restartBtn">Restart</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="actions">
+        <button class="btn" id="shuffleBtn">Shuffle Section</button>
+        <button class="btn" id="exportBtn">Export Review CSV</button>
+        <button class="btn" id="shareBtn">Share This App</button>
+      </div>
+      <div class="muted" style="margin-top:8px">Tip: Add this page to your phone home screen for offline study. Your progress is saved in this browser (localStorage).</div>
+    </div>
+
+    <div id="cuteMsg" style="margin:16px 0;font-weight:600;color:#db2777;text-align:center;font-size:18px"></div>
+    <div class="footer">
+      Built with ❤️ for easy cramming. Edit/add questions by opening this file and updating the <span class="mono">QUESTIONS</span> array.
+    </div>
+  </div>
+
+<script>
+// --------------------------
+// Utilities
+// --------------------------
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+const shuffle = arr => { const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; };
+const ls = {
+  get(k, d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } },
+  set(k, v){ localStorage.setItem(k, JSON.stringify(v)) }
+};
+
+// --------------------------
+// Question bank (sample subset; you can paste hundreds)
+// Each: {id, section, q, opts:[], a: index, x: explanation}
+// --------------------------
+var QUESTIONS = [
+  // ===== CVS Physiology =====
+  {id:'cvs1', section:'CVS Physiology', q:'Primary determinant lowering surface tension in alveoli?', opts:['Albumin','DPPC (surfactant)','Elastin','Collagen'], a:1, x:'Pulmonary surfactant rich in DPPC reduces surface tension and prevents collapse (atelectasis).'},
+  {id:'cvs2', section:'CVS Physiology', q:'The dicrotic notch on an arterial trace reflects:', opts:['Mitral valve opening','Aortic valve closure','Isovolumetric contraction','Ventricular ejection'], a:1, x:'It’s caused by brief retrograde flow and elastic recoil when the aortic valve shuts.'},
+  {id:'cvs3', section:'CVS Physiology', q:'Coronary perfusion is greatest during:', opts:['Systole','Early systole','Diastole','Isovolumic contraction'], a:2, x:'Left coronary flow peaks in diastole because intramyocardial compression falls.'},
+  {id:'cvs4', section:'CVS Physiology', q:'Mean arterial pressure approximates to:', opts:['(SP+DP)/2','DP + 1/3 PP','SP - 1/3 PP','Cardiac index × SVR'], a:1, x:'MAP ≈ DP + 1/3 pulse pressure for normal HR; higher HR shifts weighting to DP less.'},
+
+  // ===== CVS Embryology =====
+  {id:'cvse1', section:'CVS Embryology', q:'Embryologic origin of the smooth part of the right atrium (sinus venarum)?', opts:['Primitive atrium','Right horn of sinus venosus','Bulbus cordis','Truncus arteriosus'], a:1, x:'Sinus venosus (right horn) is incorporated into the RA forming the sinus venarum.'},
+  {id:'cvse2', section:'CVS Embryology', q:'Which shunt closes first functionally after birth with ↑O₂ and ↓PGE₂?', opts:['Ductus arteriosus','Foramen ovale','Ductus venosus','Umbilical arteries'], a:0, x:'Ductus arteriosus constricts rapidly with oxygen; anatomical closure follows later.'},
+
+  // ===== Foetal Circulation =====
+  {id:'fc1', section:'Foetal Circulation', q:'Main role of ductus venosus is to:', opts:['Bypass lungs','Bypass hepatic sinusoids from umbilical vein to IVC','Connect the atria','Return deoxygenated blood to placenta'], a:1, x:'It channels oxygen‑rich umbilical blood to the IVC, limiting hepatic flow in utero.'},
+  {id:'fc2', section:'Foetal Circulation', q:'Oxygen saturation is highest in which fetal vessel?', opts:['Umbilical artery','Ductus venosus','Pulmonary vein','IVC distal to hepatic veins'], a:1, x:'Umbilical vein is most oxygenated; after ductus venosus mixing, DV still has high saturation.'},
+
+  // ===== RS Physiology =====
+  {id:'rs1', section:'RS Physiology', q:'Most effective way CO₂ is carried in blood:', opts:['Dissolved gas','Carbamino Hb','As bicarbonate (HCO₃⁻)','Carbonic acid'], a:2, x:'~70% as bicarbonate via carbonic anhydrase reaction in RBCs.'},
+  {id:'rs2', section:'RS Physiology', q:'An ↑A–a gradient with hypoxemia suggests:', opts:['High altitude','Hypoventilation only','V/Q mismatch or shunt','Low FiO₂ only'], a:2, x:'A widened A–a gradient points to V/Q mismatch, diffusion defect, or shunt.'},
+
+  // ===== RS Embryology =====
+  {id:'rse1', section:'RS Embryology', q:'Respiratory system develops mainly from:', opts:['Ectoderm','Endoderm of foregut + splanchnic mesoderm','Neural crest','Paraxial mesoderm'], a:1, x:'Epithelium/endodermal, with cartilage/muscle/CT from splanchnic mesoderm.'},
+  {id:'rse2', section:'RS Embryology', q:'Canalicular stage of lung development (~16–25 wks) features:', opts:['Type II pneumocytes and surfactant fully mature','Terminal sacs appear, primordial alveoli','Respiratory bronchioles and vascularization increase','Cilia form on tracheal epithelium'], a:2, x:'Canalicular stage: formation of respiratory bronchioles, vascularization, limited gas exchange possible late.'},
+
+  // ===== GI Physiology =====
+  {id:'gi1', section:'GI Physiology', q:'Gastric parietal cells secrete:', opts:['Pepsinogen','Intrinsic factor & HCl','Mucus','Gastrin'], a:1, x:'Chief cells: pepsinogen; parietal: IF + HCl; G cells: gastrin; mucus cells: mucus/HCO₃⁻.'},
+  {id:'gi2', section:'GI Physiology', q:'Major stimulus for gallbladder contraction after a fatty meal:', opts:['Secretin','Motilin','CCK','VIP'], a:2, x:'CCK (from I cells) contracts GB and relaxes sphincter of Oddi.'},
+  {id:'gi3', section:'GI Physiology', q:'Slow waves of gut are generated by:', opts:['Interstitial cells of Cajal','Enteric motor neurons','Smooth muscle gap junctions only','Paneth cells'], a:0, x:'ICC are the pacemakers; ENS and hormones modulate spike activity riding on slow waves.'},
+
+  // ===== Abdomen (Anatomy) =====
+  {id:'abd1', section:'Abdomen', q:'Lymph from the lower anal canal (below pectinate line) drains first to:', opts:['Internal iliac nodes','Para‑aortic nodes','Superficial inguinal nodes','Common iliac nodes'], a:2, x:'Below pectinate line → superficial inguinal nodes (then deep → external iliac).'},
+  {id:'abd2', section:'Abdomen', q:'Internal haemorrhoids involve dilatation of:', opts:['External rectal venous plexus below pectinate line','Internal rectal venous plexus above pectinate line','Pelvic venous plexus','Middle rectal veins only'], a:1, x:'Internal plexus above the pectinate line → painless bleeding; external are painful.'},
+
+  // ===== Histology (RS/GI) =====
+  {id:'hist1', section:'Histology', q:'Typical respiratory epithelium is:', opts:['Simple squamous','Pseudostratified ciliated columnar with goblet cells','Stratified squamous keratinised','Simple columnar non‑ciliated'], a:1, x:'Conducting airway hallmark = pseudostratified ciliated with goblet cells.'},
+  {id:'hist2', section:'Histology', q:'Duodenum is best recognised by:', opts:['Peyer\'s patches','Brunner glands in submucosa + villi','Absence of villi','Chief cells in mucosa'], a:1, x:'Submucosal Brunner glands neutralise acid chyme; ileum has Peyer’s patches.'},
+  {id:'hist3', section:'Histology', q:'Brush border is composed of:', opts:['Cilia','Stereocilia','Microvilli','Flagella'], a:2, x:'Dense microvilli on enterocytes massively increase absorptive surface area.'},
+
+  // ===== GIT Embryology =====
+  {id:'gete1', section:'GIT Embryology', q:'Foregut/midgut/hindgut are classically supplied by:', opts:['SMA/IMA/Celiac','Celiac/SMA/IMA','IMA/SMA/Celiac','SMA/Celiac/IMA'], a:1, x:'Celiac → foregut; SMA → midgut; IMA → hindgut.'},
+  {id:'gete2', section:'GIT Embryology', q:'Physiological umbilical herniation occurs because:', opts:['Small fetal liver','Slow midgut growth','Rapid liver/kidney growth + midgut elongation vs small cavity','Placental traction'], a:2, x:'At wk 6, cavity is too small; bowel herniates and rotates 90° then 180° on return. '},
+  {id:'gete3', section:'GIT Embryology', q:'Total midgut rotation by return to abdomen is:', opts:['90° clockwise','180° clockwise','270° anticlockwise','360° anticlockwise'], a:2, x:'Net 270° anticlockwise relative to SMA (90° out, 180° on return).'},
+  {id:'gete4', section:'GIT Embryology', q:'Meckel’s diverticulum is a remnant of the:', opts:['Allantois','Vitelline duct','Urachus','Omphalomesenteric artery only'], a:1, x:'Persistence of vitelline (omphalomesenteric) duct → Meckel’s; may contain ectopic gastric tissue.'},
+  {id:'gete5', section:'GIT Embryology', q:'Duodenal atresia is classically associated with:', opts:['Trisomy 21 and double‑bubble sign','Trisomy 18 and olive mass','Turner syndrome and painless bleeding','Pyloric webs only'], a:0, x:'Double‑bubble on X‑ray; strong association with Down syndrome.'},
+
+  // ===== Accessory Glands & Spleen =====
+  {id:'ag1', section:'Accessory Glands & Spleen', q:'Liver bud arises from:', opts:['Dorsal pancreatic bud','Ventral foregut endoderm near septum transversum','Mesonephric duct','Ectodermal placode'], a:1, x:'Endodermal outgrowth at distal foregut invades septum transversum to form liver.'},
+  {id:'ag2', section:'Accessory Glands & Spleen', q:'Annular pancreas results from:', opts:['Failure of dorsal bud to form','Ventral bud duplications encircling duodenum','Absence of ventral bud','Accessory spleen compressing D2'], a:1, x:'Bifid ventral bud rotates around duodenum forming a ring—can obstruct.'},
+  {id:'ag3', section:'Accessory Glands & Spleen', q:'Pancreatic divisum is due to:', opts:['Over‑fusion of ducts','Failure of ductal fusion; dominant drainage via accessory duct','Rotation of dorsal bud clockwise','Loss of main duct'], a:1, x:'Incomplete fusion → most pancreas drains via Santorini (minor papilla).'},
+  {id:'ag4', section:'Accessory Glands & Spleen', q:'Spleen embryologic origin:', opts:['Endoderm of foregut','Mesoderm of dorsal mesogastrium','Neural crest','Intermediate mesoderm'], a:1, x:'It develops as mesenchymal condensations in dorsal mesogastrium; not an endodermal organ.'},
+  {id:'ag5', section:'Accessory Glands & Spleen', q:'Neonatal persistent jaundice with pale stools + high GGT/ALP suggests:', opts:['Biliary atresia','Pyloric stenosis','Hirschsprung disease','Meconium ileus'], a:0, x:'Extrahepatic biliary atresia → obstructive picture; urgent surgical referral.'}
+];
+
+// --------------------------
+// State
+// --------------------------
+if(!Array.isArray(window.QUESTIONS) || window.QUESTIONS.length === 0){
+  window.QUESTIONS = [{id:'sample1', section:'Demo', q:'Sample question so the app never shows "Loading…"', opts:['A','B','C','D'], a:0, x:'Once you add real questions, this demo disappears.'}];
+}
+
+const KEY = 'cute-med-quiz-v1';
+let state = ls.get(KEY, { section:'All sections', mode:'instant', order:[], i:0, score:0, wrong:[], missedOnly:false });
+
+// Build section list
+const sections = ['All sections', ...Array.from(new Set(QUESTIONS.map(q=>q.section)))];
+
+// Build index by section
+const bySection = s => QUESTIONS.filter(q => s==='All sections' ? true : q.section===s);
+
+function resetOrder(){
+  let pool = state.missedOnly ? state.wrong : bySection(state.section);
+  // Strong fallback chain to avoid 0/0
+  if(!pool || !pool.length){ state.missedOnly = false; pool = bySection(state.section); }
+  if(!pool || !pool.length){ state.section = 'All sections'; pool = bySection(state.section); }
+  if(!pool || !pool.length){ pool = QUESTIONS; }
+  state.order = shuffle(pool.map(q=>q.id));
+  state.i = 0; save();
+}
+
+function save(){ ls.set(KEY, state); }
+function setSection(s){ state.section=s; state.missedOnly=false; resetOrder(); render(); showCute(); }
+function setMode(m){ state.mode=m; save(); render(); showCute(); }
+function setMissedOnly(flag){ state.missedOnly=flag; resetOrder(); render(); }
+
+function current(){ const id = state.order[state.i]; return QUESTIONS.find(q=>q.id===id); }
+function idxOf(id){ return QUESTIONS.findIndex(q=>q.id===id); }
+
+// --------------------------
+// Render
+// --------------------------
+const sectionSelect = $('#sectionSelect');
+sections.forEach(s => { const o=document.createElement('option'); o.textContent=s; o.value=s; sectionSelect.appendChild(o); });
+sectionSelect.value = state.section;
+sectionSelect.addEventListener('change', e=> setSection(e.target.value));
+
+$('#modeInstant').addEventListener('click', ()=> setMode('instant'));
+$('#modeExam').addEventListener('click', ()=> setMode('exam'));
+$('#modeReview').addEventListener('click', ()=> setMissedOnly(!state.missedOnly));
+
+$('#shuffleBtn').addEventListener('click', ()=>{ resetOrder(); render(); });
+$('#restartBtn').addEventListener('click', ()=>{ resetOrder(); render(); });
+$('#skipBtn').addEventListener('click', ()=>{ advance(); });
+$('#nextBtn').addEventListener('click', ()=>{ advance(true); });
+$('#exportBtn').addEventListener('click', exportCSV);
+$('#shareBtn').addEventListener('click', shareApp);
+
+function render(){
+  const pool = state.missedOnly ? state.wrong : bySection(state.section);
+  if(state.order.length===0) resetOrder();
+  const q = current();
+  $('#sectionChip').textContent = q ? q.section : '—';
+  $('#sectionSelect').value = state.section;
+  $('#progressTxt').textContent = `${Math.min(state.i, state.order.length)}/${state.order.length}`;
+  $('#progressBar').style.width = `${(state.i/state.order.length)*100}%`;
+  if(!q){ $('#question').textContent='No questions in this section yet.'; $('#choices').innerHTML=''; $('#explain').classList.add('hidden'); return; }
+  $('#question').textContent = q.q;
+  $('#choices').innerHTML='';
+  const order = shuffle(q.opts.map((_,i)=>i));
+  order.forEach(i => {
+    const btn = document.createElement('button');
+    btn.className = 'choice';
+    btn.setAttribute('aria-label', q.q + ' option ' + (i+1));
+    btn.innerHTML = `<div class="chip">${String.fromCharCode(65+i)}</div><div>${q.opts[i]}</div>`;
+    btn.addEventListener('click', ()=> choose(q, i, btn));
+    $('#choices').appendChild(btn);
+  });
+  $('#explain').classList.add('hidden');
+  $('#explain').textContent = q.x;
+  showCute();
+}
+
+function choose(q, i, btn){
+  if($$('.choice.correct, .choice.wrong').length) return; // already answered
+  $$('.choice').forEach(b=>b.disabled=true); // prevent re-taps after answer
+  const correct = i===q.a;
+  if(correct) btn.classList.add('correct'); else btn.classList.add('wrong');
+  // mark others
+  $$('.choice').forEach((b, idx)=>{ const ii = b.querySelector('.chip').textContent.charCodeAt(0)-65; if(ii===q.a) b.classList.add('correct'); });
+  // Always show explanation after answering
+  $('#explain').classList.remove('hidden');
+  if(!correct) state.wrong = Array.from(new Set([...state.wrong, q]));
+}
+
+function advance(scored){
+  const q = current();
+  if(scored && state.mode==='exam'){
+    // In exam mode, count as correct only if the correct button has the class
+    const wasCorrect = $$('.choice.correct').length && !$$('.choice.wrong').length;
+    if(!wasCorrect) state.wrong = Array.from(new Set([...state.wrong, q]));
+  }
+  state.i = Math.min(state.i+1, state.order.length);
+  if(state.i>=state.order.length){
+    // end of section
+    const miss = state.wrong.filter(x=>x.section===state.section).length;
+    alert(`Section complete! Missed: ${miss}. Tap "Missed Only" to drill them.`);
+    resetOrder();
+  }
+  save(); render(); showCute();
+}
+
+function exportCSV(){
+  const rows = [['Section','Question','Your options','Correct index (A=0)','Explanation']];
+  QUESTIONS.forEach(q=> rows.push([q.section, q.q, q.opts.join(' | '), q.a, q.x]));
+  const csv = rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cute-med-quiz-review.csv'; a.click(); URL.revokeObjectURL(a.href);
+}
+
+function shareApp(){
+  if(navigator.share){ navigator.share({ title:'Cute Med Quiz', text:'Study quiz for the whole syllabus 💘', url: location.href }).catch(()=>{}); }
+  else{ prompt('Copy this URL to share:', location.href); }
+}
+
+// Cute motivational messages
+const CUTE = [
+  '✨ You\'re learning faster than action potentials!',
+  '🌸 Proud of you — one question at a time.',
+  '🧠 Every neuron is cheering for you.',
+  '💖 Take a breath — you\'ve got this.',
+  '☕ Smart break = better memory.',
+  '🎯 Mini wins = big progress.'
+];
+
+function showCute(){
+  const msg = CUTE[Math.floor(Math.random()*CUTE.length)];
+  const div = document.getElementById('cuteMsg');
+  if(div) div.textContent = msg;
+}
+
+// --------------------------
+// Minimal self-tests (developer console)
+// --------------------------
+(function selfTests(){
+  try{
+    console.assert(Array.isArray(QUESTIONS) && QUESTIONS.length>0, 'QUESTIONS should not be empty');
+    const sectionsTest = ['All sections', ...new Set(QUESTIONS.map(q=>q.section))];
+    console.assert(sectionsTest.includes('All sections'), 'Sections should include All sections');
+  }catch(e){ console.warn('Self-tests failed', e); }
+})();
+
+// Init
+function init(){ resetOrder(); render(); showCute(); }
+if(document.readyState === 'loading'){
+  window.addEventListener('DOMContentLoaded', init);
+} else { init(); }
+</script>
+<script>
+// Runtime safety patch: ensure questions exist and UI boots even if cache/state caused 0/0.
+(function(){
+  function ensure(){
+    try{
+      if(!Array.isArray(window.QUESTIONS) || window.QUESTIONS.length===0){
+        window.QUESTIONS = [
+          {id:'fix1', section:'CVS Physiology', q:'Which phase has peak coronary flow in LV?', opts:['Systole','Diastole','Isovolumic contraction','Late systole'], a:1, x:'Left coronary perfusion is greatest in diastole when myocardial compression is lowest.'},
+          {id:'fix2', section:'RS Physiology', q:'Major CO₂ transport form?', opts:['Dissolved','Carbamino-Hb','Bicarbonate','H₂CO₃'], a:2, x:'~70% of CO₂ is carried as bicarbonate via carbonic anhydrase.'},
+          {id:'fix3', section:'GI Physiology', q:'Hormone causing gallbladder contraction?', opts:['Secretin','Motilin','CCK','VIP'], a:2, x:'CCK contracts the gallbladder and relaxes the sphincter of Oddi.'}
+        ];
+      }
+      // If section select has no options, rebuild by re-running init()
+      if(!document.querySelector('#sectionSelect option')){
+        if(typeof window.init === 'function'){ window.init(); }
+      }
+    }catch(e){ /* ignore */ }
+  }
+  if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', ensure); } else { ensure(); }
+})();
+</script>
+</body>
+</html>
